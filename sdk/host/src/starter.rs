@@ -7,10 +7,10 @@ use std::{
     path::{Component, Path},
 };
 pub const SHOWCASE_REPOSITORY: &str = "https://github.com/samoylenkodmitry/cranpose-showcase";
-pub const SHOWCASE_REVISION: &str = "119a3f862fac9f4ddc92eba94e311337b35d19f8";
-pub const SHOWCASE_FRAMEWORK_VERSION: &str = "0.22.4";
+pub const SHOWCASE_REVISION: &str = "9b9c5f2499279bf4b78bbf38a6ef3da5b0ea3773";
+pub const SHOWCASE_FRAMEWORK_VERSION: &str = "0.32.0";
 const SHOWCASE_ARCHIVE: &[u8] = include_bytes!("../assets/showcase.zip");
-const SHOWCASE_SHA256: &str = "18e99f1c1e556363ef7351c17872cf9b66dc26c824c7b0ae8cfa5102356ded78";
+const SHOWCASE_SHA256: &str = "3394ce43b8e8bf36084503ad56e75644bcf1be466b3846ca824cc1df3a8cc633";
 
 /// The bundled starter's desktop entry is known before Cargo (or even Rust) is
 /// installed. Keep this contract tied to the pinned archive in the tests below.
@@ -302,7 +302,7 @@ mod tests {
             }
             files += 1;
         }
-        assert_eq!(files, 90);
+        assert_eq!(files, 91);
         assert_eq!(
             fs::read_to_string(root.join(".idea/keep.xml")).expect("metadata"),
             "existing"
