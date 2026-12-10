@@ -13,6 +13,6 @@ cranpose-core = { version = "0.32.0" }
 cranpose-ui-graphics = { version = "0.32.0" }
 serde_json = "1"
 [dev-dependencies]
-naga = { version = "30", features = ["wgsl-in"] }
+naga = { version = "31", features = ["wgsl-in"] }
 [lints]
 workspace = true

@@ -34,4 +34,4 @@ serde_json = "1"
 
 [dev-dependencies]
 # Validates the WGSL shaders in unit tests; the same naga wgpu compiles them with.
-naga = { version = "30", features = ["wgsl-in"] }
+naga = { version = "31", features = ["wgsl-in"] }
