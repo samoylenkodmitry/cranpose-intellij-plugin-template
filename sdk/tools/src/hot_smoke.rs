@@ -840,10 +840,16 @@ fn startup_evidence(log: &str) -> Value {
                 && line.contains("--crate-name cranpose_hot_counter ")
         })
         .filter_map(|line| {
-            line.split_once("-C extra-filename=")?
+            if let Some((_, rest)) = line.split_once("-C extra-filename=") {
+                return rest.split_whitespace().next().map(str::to_owned);
+            }
+            // Cargo 1.100 isolates binary artifacts by build-dir hash and emits `-C metadata=` without `-C extra-filename=`.
+            let metadata = line
+                .split_once("-C metadata=")?
                 .1
                 .split_whitespace()
-                .next()
+                .next()?;
+            (!metadata.is_empty()).then(|| format!("-{metadata}"))
         })
         .collect();
     let timestamp = |message: &str| {
@@ -1174,6 +1180,7 @@ mod tests {
         for log in [
             log.to_owned(),
             log.replace("Running", "\x1b[1m\x1b[92mRunning\x1b[0m"),
+            log.replace("-C extra-filename=-1234", "-C metadata=1234"),
         ] {
             assert_eq!(
                 startup_evidence(&log)["workspaceArtifactSuffixes"],
