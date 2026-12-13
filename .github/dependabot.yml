@@ -7,10 +7,6 @@ updates:
     groups:
       cranpose:
         patterns: ["cranpose*"]
-  - package-ecosystem: gradle
-    directory: /plugin
-    schedule:
-      interval: weekly
   - package-ecosystem: github-actions
     directory: /
     schedule:
