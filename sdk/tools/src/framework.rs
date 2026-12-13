@@ -115,6 +115,7 @@ fn packages(value: &Value) -> Result<&Vec<Value>> {
 }
 
 /// A framework package of the selected checkout.
+#[derive(Clone)]
 struct Crate {
     manifest: PathBuf,
     version: String,
@@ -151,6 +152,50 @@ fn catalog(checkout: &Path) -> Result<BTreeMap<String, Crate>> {
     Ok(result)
 }
 
+/// The crates the checkout's root manifest patches from its own tree, such
+/// as Cranpose's wgpu and naga forks under `forks/`. Main can require a fork
+/// version that is not on crates.io yet, so a dependent resolves main only if
+/// it takes the same patches and requires the same fork versions.
+fn forks(checkout: &Path) -> Result<BTreeMap<String, Crate>> {
+    let document =
+        fs::read_to_string(checkout.join("Cargo.toml"))?.parse::<toml_edit::DocumentMut>()?;
+    let mut result = BTreeMap::new();
+    let Some(table) = document
+        .get("patch")
+        .and_then(|patch| patch.get("crates-io"))
+        .and_then(toml_edit::Item::as_table_like)
+    else {
+        return Ok(result);
+    };
+    for (name, item) in table.iter() {
+        let Some(path) = item
+            .as_table_like()
+            .and_then(|patch| patch.get("path"))
+            .and_then(toml_edit::Item::as_str)
+        else {
+            continue;
+        };
+        let manifest = checkout
+            .join(path)
+            .join("Cargo.toml")
+            .canonicalize()
+            .with_context(|| format!("Framework patch {name} at {path}"))?;
+        ensure!(
+            manifest.starts_with(checkout),
+            "Framework patch {name} is outside the selected checkout"
+        );
+        let version = fs::read_to_string(&manifest)?
+            .parse::<toml_edit::DocumentMut>()?
+            .get("package")
+            .and_then(|package| package.get("version"))
+            .and_then(toml_edit::Item::as_str)
+            .with_context(|| format!("Framework patch {name} has no literal package version"))?
+            .to_owned();
+        result.insert(name.to_owned(), Crate { manifest, version });
+    }
+    Ok(result)
+}
+
 /// A package outside the workspace served from a copy whose framework
 /// requirements name the checkout's versions.
 struct Dependent {
@@ -165,6 +210,7 @@ fn add_patches(
     document: &mut toml_edit::DocumentMut,
     source: &str,
     crates: &BTreeMap<String, Crate>,
+    forks: &BTreeMap<String, Crate>,
     dependents: &[Dependent],
 ) -> Result<()> {
     // A workspace-root patch also reaches pinned Git SDKs, aliases, and target /
@@ -172,6 +218,7 @@ fn add_patches(
     let framework = [source, "crates-io"].into_iter().flat_map(|repository| {
         crates
             .iter()
+            .filter(|(name, _)| !forks.contains_key(name.as_str()))
             .map(move |(name, krate)| (repository, name.as_str(), krate.manifest.parent()))
     });
     let copies = dependents.iter().map(|dependent| {
@@ -181,7 +228,12 @@ fn add_patches(
             Some(dependent.path.as_path()),
         )
     });
-    for (repository, name, directory) in framework.chain(copies) {
+    // Forks replace crates.io packages only: the framework repository does
+    // not serve them.
+    let forked = forks
+        .iter()
+        .map(|(name, krate)| ("crates-io", name.as_str(), krate.manifest.parent()));
+    for (repository, name, directory) in framework.chain(forked).chain(copies) {
         let path = directory
             .context("Patched manifest parent")?
             .to_str()
@@ -424,8 +476,22 @@ fn verify(value: &Value, repository: &str, crates: &BTreeMap<String, Crate>) -> 
     Ok(report)
 }
 
+/// The checkout's framework packages, its forks among them, and the forks
+/// alone. A workspace crate the checkout also patches stays a framework one.
+fn selection(checkout: &Path) -> Result<(BTreeMap<String, Crate>, BTreeMap<String, Crate>)> {
+    let mut crates = catalog(checkout)?;
+    let mut forks = forks(checkout)?;
+    forks.retain(|name, _| !crates.contains_key(name));
+    crates.extend(
+        forks
+            .iter()
+            .map(|(name, fork)| (name.clone(), fork.clone())),
+    );
+    Ok((crates, forks))
+}
+
 fn apply(root: &Path, checkout: &Path, source: &str, copies: &Path) -> Result<Vec<Value>> {
-    let crates = catalog(checkout)?;
+    let (crates, forks) = selection(checkout)?;
     let manifest = root.join("Cargo.toml").canonicalize()?;
     let lock = root.join("Cargo.lock");
     let mut originals = BTreeMap::new();
@@ -469,7 +535,7 @@ fn apply(root: &Path, checkout: &Path, source: &str, copies: &Path) -> Result<Ve
             let mut document = text.parse::<toml_edit::DocumentMut>()?;
             require_checkout_versions(&mut document, &crates);
             if path == &manifest {
-                add_patches(&mut document, source, &crates, &dependents)?;
+                add_patches(&mut document, source, &crates, &forks, &dependents)?;
             }
             fs::write(path, document.to_string())?;
         }
@@ -640,6 +706,85 @@ mod tests {
         Ok(())
     }
 
+    // Main requires a fork version that only its own `[patch.crates-io]`
+    // provides, as Cranpose's wgpu 31 fork did before it was published.
+    #[test]
+    fn forwards_the_checkouts_own_fork_patches() -> Result<()> {
+        let dir = tempfile::tempdir()?;
+        let old = dir.path().join("old");
+        framework(&old, "0.1.0", &["graphics"])?;
+        output(Command::new("git").current_dir(&old).arg("init"))?;
+        let first = commit(&old)?;
+        let source = reqwest::Url::from_directory_path(old.canonicalize()?)
+            .map_err(|()| anyhow::anyhow!("Fixture repository URL"))?
+            .to_string();
+        let app = dir.path().join("app");
+        write(
+            &app,
+            "Cargo.toml",
+            &format!(
+                "[package]\nname='fixture-app'\nversion='0.1.0'\nedition='2024'\n[dependencies]\ngraphics={{package='cranpose-graphics',version='0.1',git='{source}',rev='{first}'}}\n"
+            ),
+        )?;
+        write(&app, "src/lib.rs", "pub use graphics::Color;\n")?;
+        output(
+            Command::new("cargo")
+                .current_dir(&app)
+                .arg("generate-lockfile"),
+        )?;
+
+        let snapshot = dir.path().join("main");
+        framework(&snapshot, "0.2.0", &["graphics"])?;
+        let fork = "cranpose-fixture-fork-not-on-crates-io";
+        write(
+            &snapshot,
+            "forks/fork/Cargo.toml",
+            &format!("[package]\nname='{fork}'\nversion='9.0.0'\nedition='2024'\n"),
+        )?;
+        write(&snapshot, "forks/fork/src/lib.rs", "pub struct Forked;\n")?;
+        write(
+            &snapshot,
+            "Cargo.toml",
+            &format!(
+                "[workspace]\nmembers=['graphics']\nresolver='3'\n[patch.crates-io]\n{fork}={{path='forks/fork'}}\n"
+            ),
+        )?;
+        write(
+            &snapshot,
+            "graphics/Cargo.toml",
+            &format!(
+                "[package]\nname='cranpose-graphics'\nversion='0.2.0'\nedition='2024'\n[dependencies]\n{fork}='9'\n"
+            ),
+        )?;
+        let snapshot = snapshot.canonicalize()?;
+        assert_eq!(
+            forks(&snapshot)?
+                .get(fork)
+                .map(|krate| krate.manifest.clone()),
+            Some(snapshot.join("forks/fork/Cargo.toml"))
+        );
+        let report = apply(&app, &snapshot, &source, &dir.path().join("copies"))?;
+        // The framework crate and the fork, both from the checkout.
+        assert_eq!(report.len(), 2);
+        // A crate that names the fork directly, as sdk/gpu names wgpu,
+        // moves to main's fork version too.
+        let (crates, _) = selection(&snapshot)?;
+        let mut document =
+            format!("[dependencies]\nwgpu = {{ package = '{fork}', version = '8.0.3' }}\n")
+                .parse::<toml_edit::DocumentMut>()?;
+        require_checkout_versions(&mut document, &crates);
+        assert!(
+            document.to_string().contains("version = \"9.0.0\""),
+            "{document}"
+        );
+        output(
+            Command::new("cargo")
+                .current_dir(&app)
+                .args(["check", "--locked", "--offline"]),
+        )?;
+        Ok(())
+    }
+
     #[test]
     fn refuses_existing_overrides() -> Result<()> {
         let crates = BTreeMap::from([(
@@ -651,7 +796,7 @@ mod tests {
         )]);
         let mut document = "[workspace]\n[patch.crates-io]\ncranpose-core = { git = 'https://example.invalid/custom' }\n"
             .parse::<toml_edit::DocumentMut>()?;
-        assert!(add_patches(&mut document, REPOSITORY, &crates, &[]).is_err());
+        assert!(add_patches(&mut document, REPOSITORY, &crates, &BTreeMap::new(), &[]).is_err());
         Ok(())
     }
 
