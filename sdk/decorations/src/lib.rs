@@ -7,7 +7,7 @@ use cranpose_core::MutableState;
 pub use cranpose_plugin_authoring_ui::decorations::{CounterFrame, Frame, LightningFrame};
 use cranpose_plugin_gpu::Presentation;
 pub use cranpose_plugin_gpu::{Bounds, Target};
-use cranpose_render_wgpu::{GpuTarget, WgpuRenderer, WgpuTextSystem};
+use cranpose_render_wgpu::{GpuTarget, PresentOutcome, WgpuRenderer, WgpuTextSystem};
 use std::{
     cell::RefCell,
     collections::BTreeMap,
@@ -269,20 +269,41 @@ fn run(target: Target, mailbox: &Arc<Mailbox>) -> Result<()> {
         };
         let view = texture.texture.create_view(&Default::default());
         let [w, h] = bounds.pixels();
-        shell
+        let outcome = shell
             .renderer()
             .render_surface_texture(&texture, &view, w, h)
             .map_err(|error| anyhow::anyhow!("Cranpose GPU render: {error:?}"))?;
-        shell.renderer().present(texture);
-        presentation.commit()?;
-        target.set_visible(true)?;
-        let first = {
-            let mut pending = mailbox.pending.lock().expect("GPU mailbox");
-            pending.presented += 1;
-            pending.presented == 1
+        let presented = match outcome {
+            PresentOutcome::Presented => {
+                shell.renderer().present(texture);
+                presentation.commit()?;
+                true
+            }
+            // The surface shows this frame already.
+            PresentOutcome::Unchanged => {
+                drop(texture);
+                false
+            }
+            // The image holds no frame, so the next turn draws the scene again.
+            PresentOutcome::NotRun | PresentOutcome::Cancelled(_) => {
+                drop(texture);
+                active = true;
+                continue;
+            }
         };
-        if first {
-            (mailbox.notify)();
+        // A frame leaves out what its pipelines still compile for, so the loop
+        // draws until the shell asks for no other frame.
+        active |= shell.needs_redraw();
+        target.set_visible(true)?;
+        if presented {
+            let first = {
+                let mut pending = mailbox.pending.lock().expect("GPU mailbox");
+                pending.presented += 1;
+                pending.presented == 1
+            };
+            if first {
+                (mailbox.notify)();
+            }
         }
     }
     Ok(())
