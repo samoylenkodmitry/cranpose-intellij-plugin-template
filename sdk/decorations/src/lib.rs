@@ -273,28 +273,37 @@ fn run(target: Target, mailbox: &Arc<Mailbox>) -> Result<()> {
             .renderer()
             .render_surface_texture(&texture, &view, w, h)
             .map_err(|error| anyhow::anyhow!("Cranpose GPU render: {error:?}"))?;
-        match outcome {
+        let presented = match outcome {
             PresentOutcome::Presented => {
                 shell.renderer().present(texture);
                 presentation.commit()?;
+                true
             }
             // The surface shows this frame already.
-            PresentOutcome::Unchanged => drop(texture),
+            PresentOutcome::Unchanged => {
+                drop(texture);
+                false
+            }
             // The image holds no frame, so the next turn draws the scene again.
             PresentOutcome::NotRun | PresentOutcome::Cancelled(_) => {
                 drop(texture);
-                mailbox.pending.lock().expect("GPU mailbox").wake = true;
+                active = true;
                 continue;
             }
-        }
-        target.set_visible(true)?;
-        let first = {
-            let mut pending = mailbox.pending.lock().expect("GPU mailbox");
-            pending.presented += 1;
-            pending.presented == 1
         };
-        if first {
-            (mailbox.notify)();
+        // A frame leaves out what its pipelines still compile for, so the loop
+        // draws until the shell asks for no other frame.
+        active |= shell.needs_redraw();
+        target.set_visible(true)?;
+        if presented {
+            let first = {
+                let mut pending = mailbox.pending.lock().expect("GPU mailbox");
+                pending.presented += 1;
+                pending.presented == 1
+            };
+            if first {
+                (mailbox.notify)();
+            }
         }
     }
     Ok(())
