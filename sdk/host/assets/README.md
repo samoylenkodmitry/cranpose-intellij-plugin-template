@@ -1,14 +1,14 @@
 # Bundled Showcase starter
 
 `showcase.zip` is the unmodified GitHub source archive of
-[samoylenkodmitry/cranpose-showcase v0.1.34 at 9b9c5f2499279bf4b78bbf38a6ef3da5b0ea3773](https://github.com/samoylenkodmitry/cranpose-showcase/tree/9b9c5f2499279bf4b78bbf38a6ef3da5b0ea3773).
-It uses Cranpose 0.32.0 and includes its Apache-2.0 LICENSE, README, assets,
+[samoylenkodmitry/cranpose-showcase v0.1.35 at 010a5e6ca202ef4dce13d287e8423ec14e78bd39](https://github.com/samoylenkodmitry/cranpose-showcase/tree/010a5e6ca202ef4dce13d287e8423ec14e78bd39).
+It uses Cranpose 0.33.0 and includes its Apache-2.0 LICENSE, README, assets,
 platform projects and original executable permissions. These are upstream
 files; the plugin never executes starter scripts during project creation.
 
-Source: https://codeload.github.com/samoylenkodmitry/cranpose-showcase/zip/9b9c5f2499279bf4b78bbf38a6ef3da5b0ea3773
+Source: https://codeload.github.com/samoylenkodmitry/cranpose-showcase/zip/010a5e6ca202ef4dce13d287e8423ec14e78bd39
 
-SHA-256: `3394ce43b8e8bf36084503ad56e75644bcf1be466b3846ca824cc1df3a8cc633`
+SHA-256: `ac0368d70c8992ca4a262ff5969808f39c8691eff1ce07d1e2823faa2785097a`
 
 The SDK embeds this archive in its native host so New Project works without
 Git, download utilities or an internet connection. The hash is checked before
