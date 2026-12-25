@@ -1,4 +1,11 @@
-# Cranpose plugin template 0.10.6
+# Cranpose plugin template 0.11.0
+
+- New Project creates the Showcase 0.1.36 starter on Cranpose 0.33.1.
+- The SDK and the plugin UI crates build on Cranpose 0.33.1.
+- A release build for Linux needs `spirv-opt`, from the package `spirv-tools`.
+- The hot-reload smoke test finds the binaries of Cargo 1.100.
+
+## Cranpose plugin template 0.10.6
 
 - The SDK builds on rand 0.10, sha2 0.11, syn 3 and zip 9.
 
