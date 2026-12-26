@@ -7,10 +7,10 @@ use std::{
     path::{Component, Path},
 };
 pub const SHOWCASE_REPOSITORY: &str = "https://github.com/samoylenkodmitry/cranpose-showcase";
-pub const SHOWCASE_REVISION: &str = "3f3eab8e5914d4974c291b0050973104772b5b27";
-pub const SHOWCASE_FRAMEWORK_VERSION: &str = "0.33.1";
+pub const SHOWCASE_REVISION: &str = "684c7397ce9018149323d0f49893d64d73ff1f40";
+pub const SHOWCASE_FRAMEWORK_VERSION: &str = "0.34.0";
 const SHOWCASE_ARCHIVE: &[u8] = include_bytes!("../assets/showcase.zip");
-const SHOWCASE_SHA256: &str = "a4af0ae7cf5dfb5dd81ae2de4ad79bda0d596733314a232e84fb6c05aa485b38";
+const SHOWCASE_SHA256: &str = "65133ef4bf7c88c0c0af564ec53c6c10f72a325dab14f232b18bdb309f51c1fc";
 
 /// The bundled starter's desktop entry is known before Cargo (or even Rust) is
 /// installed. Keep this contract tied to the pinned archive in the tests below.
