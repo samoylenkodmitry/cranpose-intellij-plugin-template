@@ -1,4 +1,11 @@
-# Cranpose plugin template 0.12.0
+# Cranpose plugin template 0.13.0
+
+- New Project creates the Showcase 0.1.38 starter on Cranpose 0.35.0. Its web
+  build uses cranpose-build 0.7.0.
+- The SDK and the plugin UI crates build on Cranpose 0.35.0.
+- The Linux build needs no D-Bus crates: Cranpose has a client of its own.
+
+## Cranpose plugin template 0.12.0
 
 - New Project creates the Showcase 0.1.37 starter on Cranpose 0.34.0. Its web
   build uses cranpose-build 0.6.0, which asks for the WebGPU pipelines of the
