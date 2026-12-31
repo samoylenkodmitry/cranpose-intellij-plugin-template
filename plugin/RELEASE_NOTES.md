@@ -1,4 +1,11 @@
-# Cranpose plugin template 0.13.0
+# Cranpose plugin template 0.14.0
+
+- New Project creates the Showcase 0.1.39 starter on Cranpose 0.36.0. Its web
+  build uses cranpose-build 0.7.4, which records the first screen on a machine
+  without a GPU too, such as a GitHub runner.
+- The SDK and the plugin UI crates build on Cranpose 0.36.0.
+
+## Cranpose plugin template 0.13.0
 
 - New Project creates the Showcase 0.1.38 starter on Cranpose 0.35.0. Its web
   build uses cranpose-build 0.7.0.
