@@ -20,7 +20,8 @@ use std::{
 
 const OWNER: &str = "CRANPOSE_PLUGIN_PROCESS_OWNER";
 const POLL: Duration = Duration::from_millis(10);
-const REAP: Duration = Duration::from_millis(500);
+// A process ends some time after it was killed: on a busy Windows host, seconds.
+const REAP: Duration = Duration::from_secs(10);
 
 /// A child and its descendants. Dropping this handle forcibly stops the owned scope.
 /// Use `terminate` on a worker thread to allow a bounded graceful shutdown first.
@@ -81,7 +82,7 @@ impl Process {
     }
 
     /// Signal now, allow `grace` for orderly exit, then force-stop descendants.
-    /// Reaping is bounded to another 500 ms; no UI thread should call this method.
+    /// Reaping is bounded to another 10 s; no UI thread should call this method.
     pub fn terminate(&mut self, grace: Duration) -> io::Result<ExitStatus> {
         if self.cleaned {
             return self.child.try_wait()?.ok_or_else(|| {
