@@ -1,4 +1,12 @@
-# Cranpose plugin template 0.14.0
+# Cranpose plugin template 0.15.0
+
+- New Project creates the Showcase 0.1.40 starter on Cranpose 0.37.0. Its web
+  build uses cranpose-build 0.7.5.
+- The SDK and the plugin UI crates build on Cranpose 0.37.0.
+- The host waits ten seconds in place of half a second for the end of a process
+  that it killed.
+
+## Cranpose plugin template 0.14.0
 
 - New Project creates the Showcase 0.1.39 starter on Cranpose 0.36.0. Its web
   build uses cranpose-build 0.7.4, which records the first screen on a machine
