@@ -948,7 +948,7 @@ dependencies = [
  "cranpose-wgpu",
  "dispatch2",
  "jawt",
- "jni 0.21.1",
+ "jni 0.22.5",
  "libloading 0.8.9",
  "objc2 0.6.5",
  "objc2-app-kit 0.3.2",
@@ -976,7 +976,7 @@ dependencies = [
  "cranpose-plugin-toolchain",
  "ctrlc",
  "hex",
- "jni 0.21.1",
+ "jni 0.22.5",
  "rand",
  "regex",
  "serde",
@@ -1174,7 +1174,7 @@ version = "0.15.0"
 dependencies = [
  "anyhow",
  "cranpose-plugin-host",
- "jni 0.21.1",
+ "jni 0.22.5",
  "serde_json",
 ]
 
